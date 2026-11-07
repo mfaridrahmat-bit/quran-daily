@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Quran Daily</title>
+  <meta name="description" content="One verse of the Quran every day, with translation and recitation.">
+  <meta name="theme-color" content="#0f5c4a">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="icon.svg">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Amiri+Quran&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header class="top">
+    <h1>Quran Daily</h1>
+    <div class="streak" id="streak" title="Consecutive days read">🔥 <span id="streakCount">0</span></div>
+  </header>
+
+  <main>
+    <nav class="day-nav" aria-label="Choose day">
+      <button id="prevDay" class="icon-btn" aria-label="Previous day">‹</button>
+      <div class="date-wrap">
+        <div id="dateLabel" class="date-label"></div>
+        <button id="todayBtn" class="link-btn" hidden>Back to today</button>
+      </div>
+      <button id="nextDay" class="icon-btn" aria-label="Next day">›</button>
+    </nav>
+
+    <article class="card" id="card" aria-live="polite">
+      <div class="ref" id="ref"></div>
+      <p class="arabic" id="arabic" lang="ar" dir="rtl"></p>
+      <p class="translation" id="translation"></p>
+      <div class="meta" id="meta"></div>
+      <div class="status" id="status" hidden></div>
+    </article>
+
+    <div class="actions">
+      <button id="playBtn" class="btn">▶ Listen</button>
+      <button id="bookmarkBtn" class="btn" aria-pressed="false">☆ Save</button>
+      <button id="shareBtn" class="btn">Share</button>
+    </div>
+
+    <button id="readBtn" class="btn primary wide">Mark today as read</button>
+
+    <section class="settings">
+      <label for="translationSelect">Translation</label>
+      <select id="translationSelect">
+        <option value="en.sahih">English — Saheeh International</option>
+        <option value="ms.basmeih">Bahasa Melayu — Basmeih</option>
+        <option value="id.indonesian">Bahasa Indonesia — Kemenag</option>
+        <option value="ur.jalandhry">اردو — Jalandhry</option>
+      </select>
+    </section>
+
+    <section class="saved">
+      <h2>Saved verses</h2>
+      <ul id="savedList"></ul>
+      <p id="savedEmpty" class="muted">No saved verses yet.</p>
+    </section>
+  </main>
+
+  <footer class="muted">Text, translations and audio from the <a href="https://alquran.cloud/api" target="_blank" rel="noopener">AlQuran Cloud API</a>.</footer>
+
+  <audio id="audio" preload="none"></audio>
+  <script src="app.js"></script>
+</body>
+</html>

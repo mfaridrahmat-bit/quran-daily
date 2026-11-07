@@ -1,0 +1,13 @@
+{
+  "name": "Quran Daily",
+  "short_name": "Quran Daily",
+  "description": "One verse of the Quran every day, with translation and recitation.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#f6f3ec",
+  "theme_color": "#0f5c4a",
+  "icons": [
+    { "src": "icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any maskable" }
+  ]
+}
