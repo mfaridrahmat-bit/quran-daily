@@ -33,7 +33,8 @@ const el = {
   translationSelect: $('translationSelect'), savedList: $('savedList'),
   savedEmpty: $('savedEmpty'), streakCount: $('streakCount'), audio: $('audio'),
   tafsirBox: $('tafsirBox'), tafsirBody: $('tafsirBody'), tafsirScope: $('tafsirScope'),
-  tafsirStatus: $('tafsirStatus'),
+  tafsirStatus: $('tafsirStatus'), tafsirSub: $('tafsirSub'), tafsirNote: $('tafsirNote'),
+  tafsirLangBtn: $('tafsirLangBtn'),
 };
 
 // ---- Dates -----------------------------------------------------------------
@@ -198,20 +199,67 @@ function renderSaved() {
 }
 
 // ---- Tafsir ----------------------------------------------------------------
-let tafsirFor = null; // verse number whose tafsir is currently shown or loading
+// The English tafsir comes from the Quran.com API. For days that have one, an
+// AI-made Malay translation is published in tafsir-ms/ in this repo; it is shown
+// first, with a switch back to the English original.
+let tafsirFor = null;   // verse number whose tafsir is currently shown or loading
+let tafsirData = null;  // { ms, en, verses } for that verse
+let tafsirLang = store.get('tafsirLang', 'ms');
+
+async function fetchTafsirMs(surah, ayah) {
+  try {
+    const res = await fetch(`tafsir-ms/${surah}_${ayah}.json`);
+    if (!res.ok) return null;
+    const json = await res.json();
+    return Array.isArray(json.blocks) && json.blocks.length ? json : null;
+  } catch { return null; }
+}
 
 function resetTafsir() {
   tafsirFor = null;
+  tafsirData = null;
   el.tafsirBody.replaceChildren();
   el.tafsirScope.hidden = true;
   el.tafsirStatus.hidden = true;
+  el.tafsirNote.hidden = true;
+  el.tafsirLangBtn.hidden = true;
+  el.tafsirSub.textContent = 'English, abridged';
 }
 
-function scopeLabel(verses) {
-  if (verses.length < 2) return '';
+function scopeLabel(verses, ms) {
+  if (!verses || verses.length < 2) return '';
   const [s1, a1] = verses[0].split(':');
   const a2 = verses[verses.length - 1].split(':')[1];
-  return `Ibn Kathir explains these verses together: ${s1}:${a1}–${a2}`;
+  return ms
+    ? `Ibn Kathir mentafsir ayat-ayat ini bersama: ${s1}:${a1}–${a2}`
+    : `Ibn Kathir explains these verses together: ${s1}:${a1}–${a2}`;
+}
+
+function renderTafsir() {
+  const d = tafsirData;
+  if (!d) return;
+  const useMs = !!d.ms && (tafsirLang === 'ms' || !d.en);
+  const blocks = useMs ? d.ms.blocks : (d.en ? d.en.blocks : []);
+  el.tafsirSub.textContent = useMs ? 'Bahasa Melayu (terjemahan AI)' : 'English, abridged';
+  el.tafsirNote.hidden = !useMs;
+  el.tafsirLangBtn.hidden = !(d.ms && d.en);
+  el.tafsirLangBtn.textContent = useMs ? 'Baca versi asal (English)' : 'Baca terjemahan Bahasa Melayu';
+  const label = scopeLabel(d.verses, useMs);
+  el.tafsirScope.textContent = label;
+  el.tafsirScope.hidden = !label;
+  el.tafsirBody.lang = useMs ? 'ms' : 'en';
+  el.tafsirBody.replaceChildren(...blocks.map((b) => {
+    const n = document.createElement(b.kind === 'h' ? 'h3' : 'p');
+    if (b.kind === 'ar') { n.className = 'tafsir-ar'; n.lang = 'ar'; n.dir = 'rtl'; n.translate = false; }
+    n.textContent = b.text;
+    return n;
+  }));
+  el.tafsirBody.scrollTop = 0;
+  el.tafsirStatus.hidden = blocks.length > 0;
+  if (!blocks.length) {
+    el.tafsirStatus.className = 'status';
+    el.tafsirStatus.textContent = 'No tafsir is available for this verse.';
+  }
 }
 
 async function loadTafsir() {
@@ -222,36 +270,28 @@ async function loadTafsir() {
   el.tafsirStatus.hidden = false;
   el.tafsirStatus.className = 'status';
   el.tafsirStatus.textContent = 'Loading tafsir…';
-  try {
-    const t = await fetchTafsir(v.surahNumber, v.numberInSurah);
-    if (tafsirFor !== v.number) return;
-    el.tafsirStatus.hidden = true;
-    const label = scopeLabel(t.verses);
-    el.tafsirScope.textContent = label;
-    el.tafsirScope.hidden = !label;
-    if (!t.blocks.length) {
-      el.tafsirStatus.hidden = false;
-      el.tafsirStatus.textContent = 'No tafsir is available for this verse.';
-      return;
-    }
-    el.tafsirBody.replaceChildren(...t.blocks.map((b) => {
-      const n = document.createElement(b.kind === 'h' ? 'h3' : 'p');
-      if (b.kind === 'ar') { n.className = 'tafsir-ar'; n.lang = 'ar'; n.dir = 'rtl'; n.translate = false; }
-      n.textContent = b.text;
-      return n;
-    }));
-    el.tafsirBody.scrollTop = 0;
-  } catch (err) {
-    if (tafsirFor !== v.number) return;
+  const [ms, en] = await Promise.all([
+    fetchTafsirMs(v.surahNumber, v.numberInSurah),
+    fetchTafsir(v.surahNumber, v.numberInSurah).catch((err) => { console.error(err); return null; }),
+  ]);
+  if (tafsirFor !== v.number) return;
+  if (!ms && !en) {
     tafsirFor = null; // allow retry on next open
     el.tafsirStatus.className = 'status error';
     el.tafsirStatus.textContent = navigator.onLine === false
       ? 'You are offline and this tafsir has not been saved on this device yet.'
       : 'Could not load the tafsir. Close and reopen to try again.';
-    console.error(err);
+    return;
   }
+  tafsirData = { ms, en, verses: en ? en.verses : null };
+  renderTafsir();
 }
 el.tafsirBox.addEventListener('toggle', loadTafsir);
+el.tafsirLangBtn.addEventListener('click', () => {
+  tafsirLang = tafsirLang === 'ms' ? 'en' : 'ms';
+  store.set('tafsirLang', tafsirLang);
+  renderTafsir();
+});
 
 function currentStreak() {
   const days = new Set(state.readDays);
