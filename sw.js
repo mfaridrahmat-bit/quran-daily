@@ -1,4 +1,4 @@
-const CACHE = 'quran-daily-v3';
+const CACHE = 'quran-daily-v4';
 const SHELL = ['./', 'index.html', 'style.css', 'app.js', 'manifest.webmanifest', 'icon.svg'];
 
 self.addEventListener('install', (e) => {

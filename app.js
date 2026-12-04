@@ -236,7 +236,7 @@ async function loadTafsir() {
     }
     el.tafsirBody.replaceChildren(...t.blocks.map((b) => {
       const n = document.createElement(b.kind === 'h' ? 'h3' : 'p');
-      if (b.kind === 'ar') { n.className = 'tafsir-ar'; n.lang = 'ar'; n.dir = 'rtl'; }
+      if (b.kind === 'ar') { n.className = 'tafsir-ar'; n.lang = 'ar'; n.dir = 'rtl'; n.translate = false; }
       n.textContent = b.text;
       return n;
     }));
