@@ -44,6 +44,16 @@
       <button id="shareBtn" class="btn">Share</button>
     </div>
 
+    <details class="tafsir" id="tafsirBox">
+      <summary>
+        <span>Tadabbur · Tafsir Ibn Kathir</span>
+        <small class="muted">English, abridged</small>
+      </summary>
+      <div class="tafsir-scope muted" id="tafsirScope" hidden></div>
+      <div class="tafsir-body" id="tafsirBody" lang="en"></div>
+      <div class="status" id="tafsirStatus" hidden></div>
+    </details>
+
     <button id="readBtn" class="btn primary wide">Mark today as read</button>
 
     <section class="settings">
@@ -63,7 +73,7 @@
     </section>
   </main>
 
-  <footer class="muted">Text, translations and audio from the <a href="https://alquran.cloud/api" target="_blank" rel="noopener">AlQuran Cloud API</a>.</footer>
+  <footer class="muted">Text, translations and audio from the <a href="https://alquran.cloud/api" target="_blank" rel="noopener">AlQuran Cloud API</a>. Tafsir Ibn Kathir (abridged) from the <a href="https://api-docs.quran.com/" target="_blank" rel="noopener">Quran.com API</a>.</footer>
 
   <audio id="audio" preload="none"></audio>
   <script src="app.js"></script>

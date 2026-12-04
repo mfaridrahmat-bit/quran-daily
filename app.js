@@ -10,6 +10,9 @@ const AUDIO_EDITION = 'ar.alafasy';
 const ARABIC_EDITION = 'quran-uthmani';
 const BISMILLAH = 'بِسْمِ ٱللَّهِ ٱلرَّحْمَٰنِ ٱلرَّحِيمِ';
 const RTL_EDITIONS = new Set(['ur.jalandhry']);
+const TAFSIR_API = 'https://api.quran.com/api/v4/tafsirs';
+const TAFSIR_ID = 169; // Ibn Kathir (Abridged), English
+const TAFSIR_CACHE_VER = 2;
 
 const store = {
   get(key, fallback) {
@@ -29,6 +32,8 @@ const el = {
   bookmarkBtn: $('bookmarkBtn'), shareBtn: $('shareBtn'), readBtn: $('readBtn'),
   translationSelect: $('translationSelect'), savedList: $('savedList'),
   savedEmpty: $('savedEmpty'), streakCount: $('streakCount'), audio: $('audio'),
+  tafsirBox: $('tafsirBox'), tafsirBody: $('tafsirBody'), tafsirScope: $('tafsirScope'),
+  tafsirStatus: $('tafsirStatus'),
 };
 
 // ---- Dates -----------------------------------------------------------------
@@ -92,6 +97,40 @@ async function fetchVerse(n, translation) {
   return verse;
 }
 
+// Ibn Kathir explains verses in groups; the API returns the whole group's text
+// plus the list of verse keys it covers. The HTML is reduced to plain paragraphs
+// and headings so nothing from the response is injected as markup.
+async function fetchTafsir(surah, ayah) {
+  const key = `tafsir:${TAFSIR_ID}:v${TAFSIR_CACHE_VER}:${surah}:${ayah}`;
+  const cached = store.get(key, null);
+  if (cached) return cached;
+
+  const res = await fetch(`${TAFSIR_API}/${TAFSIR_ID}/by_ayah/${surah}:${ayah}`);
+  if (!res.ok) throw new Error(`HTTP ${res.status}`);
+  const json = await res.json();
+  const t = json && json.tafsir;
+  if (!t || typeof t.text !== 'string') throw new Error('Unexpected response');
+
+  const doc = new DOMParser().parseFromString(t.text, 'text/html');
+  const blocks = [];
+  const sel = 'h1, h2, h3, h4, p, .arabic';
+  for (const node of doc.body.querySelectorAll(sel)) {
+    if (node.parentElement && node.parentElement.closest(sel)) continue; // nested; parent covers it
+    const text = node.textContent.replace(/\s+/g, ' ').trim();
+    if (!text) continue;
+    const kind = node.classList.contains('arabic') ? 'ar' : /^H\d$/.test(node.tagName) ? 'h' : 'p';
+    blocks.push({ kind, text });
+  }
+  if (!blocks.length) {
+    const text = doc.body.textContent.replace(/\s+/g, ' ').trim();
+    if (text) blocks.push({ kind: 'p', text });
+  }
+  const verses = Object.keys(t.verses || {});
+  const tafsir = { blocks, verses };
+  store.set(key, tafsir);
+  return tafsir;
+}
+
 // ---- Rendering -------------------------------------------------------------
 function formatDate(i) {
   return dateFromIndex(i).toLocaleDateString(undefined, {
@@ -128,6 +167,8 @@ function renderVerse(v) {
   el.meta.textContent = `${v.surahArabic} · Juz ${v.juz} · ${v.translationName}`;
   el.playBtn.disabled = !v.audio;
   renderBookmarkBtn();
+  if (tafsirFor !== v.number) resetTafsir();
+  loadTafsir();
 }
 
 function renderBookmarkBtn() {
@@ -156,6 +197,62 @@ function renderSaved() {
   }
 }
 
+// ---- Tafsir ----------------------------------------------------------------
+let tafsirFor = null; // verse number whose tafsir is currently shown or loading
+
+function resetTafsir() {
+  tafsirFor = null;
+  el.tafsirBody.replaceChildren();
+  el.tafsirScope.hidden = true;
+  el.tafsirStatus.hidden = true;
+}
+
+function scopeLabel(verses) {
+  if (verses.length < 2) return '';
+  const [s1, a1] = verses[0].split(':');
+  const a2 = verses[verses.length - 1].split(':')[1];
+  return `Ibn Kathir explains these verses together: ${s1}:${a1}–${a2}`;
+}
+
+async function loadTafsir() {
+  const v = state.current;
+  if (!v || !el.tafsirBox.open || tafsirFor === v.number) return;
+  resetTafsir();
+  tafsirFor = v.number;
+  el.tafsirStatus.hidden = false;
+  el.tafsirStatus.className = 'status';
+  el.tafsirStatus.textContent = 'Loading tafsir…';
+  try {
+    const t = await fetchTafsir(v.surahNumber, v.numberInSurah);
+    if (tafsirFor !== v.number) return;
+    el.tafsirStatus.hidden = true;
+    const label = scopeLabel(t.verses);
+    el.tafsirScope.textContent = label;
+    el.tafsirScope.hidden = !label;
+    if (!t.blocks.length) {
+      el.tafsirStatus.hidden = false;
+      el.tafsirStatus.textContent = 'No tafsir is available for this verse.';
+      return;
+    }
+    el.tafsirBody.replaceChildren(...t.blocks.map((b) => {
+      const n = document.createElement(b.kind === 'h' ? 'h3' : 'p');
+      if (b.kind === 'ar') { n.className = 'tafsir-ar'; n.lang = 'ar'; n.dir = 'rtl'; }
+      n.textContent = b.text;
+      return n;
+    }));
+    el.tafsirBody.scrollTop = 0;
+  } catch (err) {
+    if (tafsirFor !== v.number) return;
+    tafsirFor = null; // allow retry on next open
+    el.tafsirStatus.className = 'status error';
+    el.tafsirStatus.textContent = navigator.onLine === false
+      ? 'You are offline and this tafsir has not been saved on this device yet.'
+      : 'Could not load the tafsir. Close and reopen to try again.';
+    console.error(err);
+  }
+}
+el.tafsirBox.addEventListener('toggle', loadTafsir);
+
 function currentStreak() {
   const days = new Set(state.readDays);
   let d = todayIndex();
@@ -181,6 +278,7 @@ async function load() {
   } catch (err) {
     if (id !== state.requestId) return;
     state.current = null;
+    resetTafsir();
     el.ref.textContent = '';
     el.arabic.textContent = '';
     el.translation.textContent = '';
