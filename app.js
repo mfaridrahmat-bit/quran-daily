@@ -49,7 +49,7 @@ const state = {
   day: todayIndex(),
   ayah: null,          // set when viewing a saved verse instead of a day's verse
   current: null,       // last loaded verse
-  translation: store.get('translation', 'en.sahih'),
+  translation: store.get('translation', 'ms.basmeih'),
   bookmarks: store.get('bookmarks', []),
   readDays: store.get('readDays', []),
   requestId: 0,

@@ -6,7 +6,7 @@ A small web app that shows one verse of the Quran each day: Arabic text (Uthmani
 
 - **Verse of the day.** Every device shows the same verse on the same date. The sequence covers all 6,236 verses before any verse repeats.
 - **Browse past days** with ‹ / ›.
-- **Translations:** English (Saheeh International), Malay (Basmeih), Indonesian (Kemenag), Urdu (Jalandhry).
+- **Translations:** Malay (Basmeih, default), English (Saheeh International), Indonesian (Kemenag), Urdu (Jalandhry).
 - **Listen** to the recitation.
 - **Save** verses to a list, and **share** or copy a verse.
 - **Daily streak.** Mark today as read to build a streak.
